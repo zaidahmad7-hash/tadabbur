@@ -22,7 +22,7 @@ Progress and reflections are stored on the device. Use **Journal → Save backup
 
 ## Content sources
 
-Loaded live from the [Quran.com API](https://api-docs.quran.foundation/) (Quran Foundation): Arabic text, word-by-word meanings, translations, tafsir and recitations. Surah introductions are from Tafhim al-Qur'an (via Quran.com). Passage divisions follow [Tanzil](https://tanzil.net) metadata. Passages you have opened stay available offline.
+Loaded live from the [Quran.com API](https://api-docs.quran.foundation/) (Quran Foundation): Arabic text, word-by-word meanings, translations, tafsir and recitations. Standard translation: Mufti Muhammad Taqi Usmani. Standard explanation: Ma'arif al-Qur'an (Mufti Muhammad Shafi). Others can be chosen in Settings. Surah introductions are from Tafhim al-Qur'an (via Quran.com). Passage divisions follow [Tanzil](https://tanzil.net) metadata. Passages you have opened stay available offline.
 
 ## Files
 

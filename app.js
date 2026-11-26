@@ -6,8 +6,8 @@
 const API = 'https://api.quran.com/api/v4';
 const TOTAL_AYAHS = 6236;
 
-const TRANSLATIONS = [[20,'Saheeh International'],[85,'M.A.S. Abdel Haleem'],[22,'A. Yusuf Ali'],[19,'M. Pickthall'],[84,'Mufti Taqi Usmani']];
-const TAFSIRS = [[817,'Tazkirul Quran','Short and reflective, by Maulana Wahiduddin Khan'],[169,'Ibn Kathir (abridged)','Detailed classical explanation'],[168,"Ma'arif al-Qur'an",'Detailed, by Mufti Muhammad Shafi']];
+const TRANSLATIONS = [[84,'Mufti Muhammad Taqi Usmani'],[20,'Saheeh International'],[85,'M.A.S. Abdel Haleem'],[22,'A. Yusuf Ali'],[19,'M. Pickthall']];
+const TAFSIRS = [[168,"Ma'arif al-Qur'an",'By Mufti Muhammad Shafi, detailed'],[817,'Tazkirul Quran','Short and reflective, by Maulana Wahiduddin Khan'],[169,'Ibn Kathir (abridged)','Detailed classical explanation']];
 const RECITERS = [[7,'Mishari al-Afasy'],[2,'Abdul Basit (Murattal)'],[6,'Mahmoud al-Husary'],[9,'al-Minshawi (Murattal)'],[3,'Abdur-Rahman as-Sudais'],[4,'Abu Bakr al-Shatri'],[10,"Sa'ud ash-Shuraym"]];
 const STEPS = ['Intro','Listen','Words','Meaning','Reflect'];
 const NEXT_LABEL = ['Listen','Word by word','Meaning','Reflect','Complete passage'];
@@ -39,13 +39,17 @@ const TRACKS = {
 
 /* ---------- state ---------- */
 const KEY = 'tadabbur.v1';
-const DEF = { done: {}, track: 'prayer', refl: [], days: {}, drafts: {}, onboard: false,
-  set: { tr: 20, taf: 817, rec: 7, scale: 1, theme: 'night', translit: true, speed: 1 } };
+const DEF = { done: {}, track: 'prayer', refl: [], days: {}, drafts: {}, onboard: false, m2: true,
+  set: { tr: 84, taf: 168, rec: 7, scale: 1, theme: 'night', translit: true, speed: 1 } };
 let S = load();
 function load() {
   try {
     const j = JSON.parse(localStorage.getItem(KEY));
-    if (j) return { ...JSON.parse(JSON.stringify(DEF)), ...j, set: { ...DEF.set, ...(j.set || {}) } };
+    if (j) {
+      const st = { ...JSON.parse(JSON.stringify(DEF)), ...j, set: { ...DEF.set, ...(j.set || {}) } };
+      if (!j.m2) { st.set.tr = 84; st.set.taf = 168; st.m2 = true; } // Nov 2026: Usmani + Ma'arif al-Qur'an as standard
+      return st;
+    }
   } catch (e) {}
   return JSON.parse(JSON.stringify(DEF));
 }
