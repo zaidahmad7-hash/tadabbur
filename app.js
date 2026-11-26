@@ -60,6 +60,7 @@ const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1
 const sur = s => ({ n: s, name: SURAHS[s - 1][0], ar: SURAHS[s - 1][1], en: SURAHS[s - 1][2], place: SURAHS[s - 1][3], ayahs: SURAHS[s - 1][4], order: SURAHS[s - 1][5] });
 const ref = r => `${sur(r.s).name} · ${r.from === r.to ? 'Ayah ' + r.from : 'Ayahs ' + r.from + '–' + r.to}`;
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
 const nameOf = (list, id) => (list.find(x => x[0] === id) || list[0])[1];
 
 const I = {
@@ -160,9 +161,23 @@ function playCurrent() {
   player.src = it.src; player.playbackRate = S.set.speed;
   const p = player.play();
   if (p) p.then(() => { player.playbackRate = S.set.speed; }).catch(() => { toast('Audio could not start. Tap play again.'); stopAudio(); });
-  A.onChange && A.onChange();
+  notify();
 }
-function stopAudio() { player.pause(); A.queue = []; A.idx = -1; A.onChange && A.onChange(); }
+// Screen callbacks are wrapped so a callback left over from another screen can never break a tap.
+function notify() { try { A.onChange && A.onChange(); } catch (e) { A.onChange = null; } }
+function stopAudio() { player.pause(); wordAudio.pause(); A.queue = []; A.idx = -1; notify(); }
+function resetAudioUI() { A.onChange = null; player.onpause = player.onplay = null; }
+// Play a single ayah from a small Play button; tapping again stops it.
+function playOne(src, btn) {
+  const same = A.idx >= 0 && A.queue.length === 1 && A.queue[0].src === src;
+  stopAudio();
+  if (same) return;
+  A.onChange = () => {
+    $$('[data-pa].on').forEach(b => { b.classList.remove('on'); b.innerHTML = I.play + b.dataset.label; });
+    if (A.idx >= 0 && btn.isConnected) { btn.classList.add('on'); btn.innerHTML = I.pause + 'Stop'; }
+  };
+  playQueue([{ src }]);
+}
 player.addEventListener('ended', () => { A.idx++; if (A.idx < A.queue.length) playCurrent(); else stopAudio(); });
 player.addEventListener('error', () => { if (A.idx >= 0) { toast('Audio unavailable right now.'); stopAudio(); } });
 function playWord(src) {
@@ -176,19 +191,21 @@ const isPlaying = () => A.idx >= 0 && !player.paused;
 const layer = $('#layer');
 function openSheet(html, onMount) {
   closeSheet();
-  layer.innerHTML = `<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>${html}</div>`;
-  $('.scrim', layer).onclick = closeSheet;
+  layer.innerHTML = `<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div><button class="iconbtn sheet-x" aria-label="Close">${I.close}</button>${html}</div>`;
+  $('.scrim', layer).onclick = closeSheet; $('.sheet-x', layer).onclick = closeSheet;
+  document.body.classList.add('locked');
   const sh = $('.sheet', layer);
   onMount && onMount(sh);
   return sh;
 }
-function closeSheet() { layer.innerHTML = ''; }
+function closeSheet() { layer.innerHTML = ''; document.body.classList.remove('locked'); }
 function confirmDialog(title, body, ok = 'Confirm', danger = false) {
   return new Promise(res => {
     layer.innerHTML = `<div class="scrim"></div><div class="dialog" role="alertdialog"><h3>${esc(title)}</h3><p class="muted">${esc(body)}</p>
       <div class="btns"><button class="btn ghost" data-r="0">Cancel</button><button class="btn primary ${danger ? 'danger-btn' : ''}" data-r="1">${esc(ok)}</button></div></div>`;
     $$('[data-r]', layer).forEach(b => b.onclick = () => { closeSheet(); res(b.dataset.r === '1'); });
     $('.scrim', layer).onclick = () => { closeSheet(); res(false); };
+    document.body.classList.add('locked');
   });
 }
 
@@ -197,7 +214,7 @@ const app = $('#app');
 let currentTab = 'today';
 $$('#tabs button').forEach(b => b.onclick = () => go(b.dataset.tab));
 function go(tab) {
-  stopAudio(); $('#toast').classList.remove('show');
+  resetAudioUI(); stopAudio(); closeSheet(); $('#toast').classList.remove('show');
   currentTab = tab;
   document.body.classList.remove('in-session');
   $$('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
@@ -218,13 +235,14 @@ function renderToday() {
   let hero;
   if (nx) {
     const r = RUKUS[nx - 1], s = sur(r.s), did = todayCount() > 0;
+    const resume = S.cur && S.cur.i === nx && S.cur.step > 0 ? S.cur.step : 0;
     hero = `<section class="hero fade">
       <div class="top"><span class="pill">${esc(TRACKS[t].name)}</span><span class="pill plain">${did ? 'Bonus passage' : "Today's passage"}</span></div>
       <div class="sname"><div class="ar">${esc(s.ar)}</div><h2>${esc(s.name)} <span class="muted" style="font-size:1rem">· ${esc(s.en)}</span></h2></div>
       <div class="meta">${r.from === r.to ? 'Ayah ' + r.from : 'Ayahs ' + r.from + '–' + r.to} · Passage ${r.k} of ${r.K} · ${s.place === 'M' ? 'Makki' : 'Madani'}</div>
       <div class="actions">
         ${did ? `<div class="done-note">${I.check} Today's passage is done. Keep going if your heart is in it.</div>` : ''}
-        <button class="btn primary full" id="begin">${did ? 'Read one more' : "Begin today's passage"}</button>
+        <button class="btn primary full" id="begin">${resume ? 'Continue from ' + STEPS[resume] : did ? 'Read one more' : "Begin today's passage"}</button>
       </div></section>`;
   } else {
     const other = t === 'prayer' ? 'journey' : 'prayer';
@@ -252,12 +270,13 @@ function renderToday() {
     <header class="brand fade"><div class="name"><span>Tadabbur</span></div><div class="ar">تدبّر</div></header>
     <div class="greet fade"><span class="eyebrow">${esc(part)}</span><h1>Assalamu alaikum</h1><span class="date">${esc(greg)}${hijri ? ' · ' + esc(hijri) : ''}</span></div>
     ${hero}
+    ${S.cur && S.cur.i !== nx && !isDone(S.cur.i) ? `<button class="card resume fade" id="resume"><span class="eyebrow">Pick up where you left off</span><b>${esc(ref(RUKUS[S.cur.i - 1]))}</b><span class="link">Continue from ${STEPS[S.cur.step]} →</span></button>` : ''}
     ${isFriday ? `<button class="card fade" id="kahf" style="text-align:left;display:flex;gap:14px;align-items:center"><span class="ar gold" style="font-size:1.8rem">الكهف</span><span style="flex:1"><b>It's Jumu'ah</b><br><span class="muted" style="font-size:.86rem">A good day to read Surah Al-Kahf. Open its passages.</span></span></button>` : ''}
     <section class="card fade"><div class="section-h"><span class="eyebrow">This week</span></div><div class="week">${week}</div><p class="hint">${hint}</p></section>
     <section class="stats fade">
-      <div class="stat g"><b>${doneCount()}</b><span>of 556 passages</span></div>
-      <div class="stat"><b>${pctQuran()}%</b><span>of the Quran</span></div>
-      <div class="stat"><b>${S.refl.length}</b><span>reflections</span></div>
+      <button class="stat g" data-goto="map"><b>${doneCount()}</b><span>of 556 passages</span></button>
+      <button class="stat" data-goto="map"><b>${pctQuran()}%</b><span>of the Quran</span></button>
+      <button class="stat" data-goto="journal"><b>${S.refl.length}</b><span>reflections</span></button>
     </section>
     <section class="stack fade" style="gap:12px"><span class="eyebrow">Your path</span><div class="tracks">
       ${['prayer', 'journey'].map(k => { const tr = TRACKS[k], d = trackDone(k), n = tr.list.length; return `
@@ -270,7 +289,9 @@ function renderToday() {
       <div class="quote"><span class="q">${esc(ref(RUKUS[lastR.i - 1]))}</span><span class="a">${esc(lastR.t.length > 220 ? lastR.t.slice(0, 220) + '…' : lastR.t)}</span></div></section>` : ''}
   </main>`;
 
-  $('#begin') && ($('#begin').onclick = () => startSession(nx));
+  $('#begin') && ($('#begin').onclick = () => startSession(nx, S.cur && S.cur.i === nx ? S.cur.step : 0));
+  $('#resume') && ($('#resume').onclick = () => startSession(S.cur.i, S.cur.step));
+  $$('[data-goto]').forEach(b => b.onclick = () => go(b.dataset.goto));
   $('#switch') && ($('#switch').onclick = () => { S.track = S.track === 'prayer' ? 'journey' : 'prayer'; save(); renderToday(); });
   $('#kahf') && ($('#kahf').onclick = () => openSurah(18));
   $('#tojournal') && ($('#tojournal').onclick = () => go('journal'));
@@ -327,7 +348,7 @@ function openSurah(s) {
   const x = sur(s), list = BY_SURAH[s];
   const sh = openSheet(`<div class="stack" style="gap:18px">
     <div class="head"><div><span class="eyebrow">Surah ${s}</span><h2>${esc(x.name)}</h2><span class="muted">${esc(x.en)}</span></div><div class="ar">${esc(x.ar)}</div></div>
-    <div class="facts"><span class="pill">${x.place === 'M' ? 'Makki' : 'Madani'}</span><span class="pill plain">${x.ayahs} ayahs</span><span class="pill plain">${list.length} passage${list.length > 1 ? 's' : ''}</span><span class="pill plain">Revealed #${x.order}</span></div>
+    <p class="metaline" style="text-align:left">${x.place === 'M' ? 'Makki' : 'Madani'} · ${x.ayahs} ayahs · ${list.length} passage${list.length > 1 ? 's' : ''} · ${ordinal(x.order)} to be revealed</p>
     <div class="stack" style="gap:10px"><span class="eyebrow">About this surah</span><div id="about"><div class="skel" style="height:90px"></div></div></div>
     <div class="stack" style="gap:10px"><span class="eyebrow">Passages · ${surahDone(s)} of ${list.length} studied</span><div class="plist">
       ${list.map(i => { const r = RUKUS[i - 1], d = isDone(i); return `<button class="pitem ${d ? 'done' : ''}" data-i="${i}">
@@ -337,17 +358,18 @@ function openSurah(s) {
   $$('[data-i]', sh).forEach(b => b.onclick = () => { closeSheet(); startSession(+b.dataset.i); });
   getInfo(s).then(info => {
     const el = $('#about', sh); if (!el) return;
-    el.innerHTML = `<p class="prose" style="margin:0">${esc(cleanText(info.short_text))}</p>
-      <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="credit">${esc(info.source || '')}</span><button class="link" id="more">Full introduction</button></div>`;
+    el.innerHTML = `<button class="aboutcard" id="more"><span class="prose">${esc(cleanText(info.short_text))}</span>
+      <span class="credit">${esc(info.source || '')}</span><span class="link">Read the full introduction →</span></button>`;
     $('#more', el).onclick = () => { el.innerHTML = ''; const p = sanitize(info.text); p.className = 'prose'; el.appendChild(p); const c = document.createElement('p'); c.className = 'credit'; c.textContent = info.source || ''; el.appendChild(c); };
   }).catch(() => { const el = $('#about', sh); if (el) el.innerHTML = '<p class="muted">Introduction unavailable offline.</p>'; });
 }
 
 /* ---------- SESSION ---------- */
 let sess = null;
-function startSession(i) {
-  stopAudio(); closeSheet();
-  sess = { i, r: RUKUS[i - 1], step: 0, seen: 0, verses: null, err: null, quiz: null, tafOpen: {} };
+function startSession(i, step = 0) {
+  resetAudioUI(); stopAudio(); closeSheet(); $('#toast').classList.remove('show');
+  sess = { i, r: RUKUS[i - 1], step, seen: step, verses: null, err: null, quiz: null, tafOpen: {} };
+  S.cur = { i, step, at: Date.now() }; save();
   document.body.classList.add('in-session');
   renderSession();
   getPassage(i).then(v => { if (sess && sess.i === i) { sess.verses = v; renderSession(true); } })
@@ -356,6 +378,7 @@ function startSession(i) {
 function leaveSession() { stopAudio(); sess = null; go('today'); }
 
 function renderSession(keepScroll) {
+  resetAudioUI();
   const { r, step } = sess, s = sur(r.s);
   app.innerHTML = `<div class="session">
     <header class="s-top"><div class="in">
@@ -372,7 +395,8 @@ function renderSession(keepScroll) {
   $('#x').onclick = leaveSession;
   $('#prev').onclick = () => setStep(step - 1);
   $('#next').onclick = () => step < 4 ? setStep(step + 1) : complete();
-  $$('[data-step]').forEach(b => b.onclick = () => { const k = +b.dataset.step; if (k <= sess.seen + 1) setStep(k); });
+  $$('[data-step]').forEach(b => b.onclick = () => setStep(+b.dataset.step));
+  bindSwipe($('.session'));
   const body = $('#sbody');
   if (step > 0 && !sess.verses) {
     body.innerHTML = sess.err ? errBox() : `<div class="loading">${'<div class="skel" style="height:64px"></div>'.repeat(4)}</div>`;
@@ -384,9 +408,26 @@ function renderSession(keepScroll) {
 }
 function errBox() { return `<div class="err"><p>Couldn't load this passage. Check your connection and try again.</p><button class="btn ghost" id="retry">Try again</button></div>`; }
 function setStep(k) {
-  if (k < 0 || k > 4) return;
+  if (!sess || k < 0 || k > 4 || k === sess.step) return;
   if (sess.step === 4) saveDraft();
-  stopAudio(); $('#toast').classList.remove('show'); sess.step = k; sess.seen = Math.max(sess.seen, k); renderSession();
+  stopAudio(); $('#toast').classList.remove('show'); sess.step = k; sess.seen = Math.max(sess.seen, k);
+  S.cur = { i: sess.i, step: k, at: Date.now() }; save();
+  renderSession();
+}
+// Swipe left / right on the page to move between steps (not inside the journal box).
+function bindSwipe(el) {
+  let x0 = null, y0 = 0;
+  el.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest('textarea,input,select,.s-top')) { x0 = null; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (x0 === null || !sess) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) < 70 || Math.abs(dx) < Math.abs(dy) * 2) return;
+    if (dx < 0 && sess.step < 4) setStep(sess.step + 1);
+    if (dx > 0 && sess.step > 0) setStep(sess.step - 1);
+  }, { passive: true });
 }
 
 function stepIntro(body) {
@@ -397,7 +438,7 @@ function stepIntro(body) {
   body.innerHTML = `<div class="stack">
     <div class="intro-name"><span class="eyebrow">Surah ${s.n} · ${s.place === 'M' ? 'Revealed in Makkah' : 'Revealed in Madinah'}</span>
       <div class="ar">${esc(s.ar)}</div><h2>${esc(s.name)}</h2><span class="muted">${esc(s.en)}</span></div>
-    <div class="facts" style="justify-content:center"><span class="pill">${r.from === r.to ? 'Ayah ' + r.from : 'Ayahs ' + r.from + '–' + r.to}</span><span class="pill plain">Passage ${r.k} of ${r.K}</span><span class="pill plain">${s.ayahs} ayahs in the surah</span></div>
+    <p class="metaline">${r.from === r.to ? 'Ayah ' + r.from : 'Ayahs ' + r.from + '–' + r.to} · Passage ${r.k} of ${r.K} · ${s.ayahs} ayahs in the surah</p>
     <div class="ornament"><i></i></div>
     ${continuing ? `<div class="recap"><span class="eyebrow">Continuing the surah</span><p class="muted" style="font-size:.92rem">You have studied ${prevDone.length} of the ${r.k - 1} passage${r.k - 1 > 1 ? 's' : ''} before this one.</p>
       ${lastRefl ? `<div class="quote" style="margin-top:6px"><span class="q">Your reflection on ${esc(ref(RUKUS[lastRefl.i - 1]))}</span><span class="a">${esc(lastRefl.t.length > 200 ? lastRefl.t.slice(0, 200) + '…' : lastRefl.t)}</span></div>` : ''}</div>` : ''}
@@ -406,8 +447,8 @@ function stepIntro(body) {
   </div>`;
   getInfo(r.s).then(info => {
     const el = $('#about'); if (!el) return;
-    el.innerHTML = `<p class="prose ${continuing ? 'clamp' : ''}" id="short" style="margin:0">${esc(cleanText(info.short_text))}</p>
-      <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:10px"><span class="credit">${esc(info.source || '')}</span><button class="link" id="more">Full introduction</button></div>`;
+    el.innerHTML = `<button class="aboutcard" id="more"><span class="prose ${continuing ? 'clamp' : ''}">${esc(cleanText(info.short_text))}</span>
+      <span class="credit">${esc(info.source || '')}</span><span class="link">Read the full introduction →</span></button>`;
     $('#more').onclick = () => openSheet(`<div class="stack" style="gap:14px"><span class="eyebrow">Introduction</span><h2>${esc(s.name)}</h2><div id="full"></div><p class="credit">${esc(info.source || '')}</p></div>`,
       sh => { const p = sanitize(info.text); p.className = 'prose'; $('#full', sh).appendChild(p); });
   }).catch(() => { const el = $('#about'); if (el) el.innerHTML = '<p class="muted">The introduction will appear when you are online.</p>'; });
@@ -429,6 +470,7 @@ function stepListen(body) {
   </div>`;
   const list = v.map(a => ({ src: a.audio }));
   const sync = () => {
+    if (!$('#pp')) return;
     const playing = A.idx >= 0;
     $('#pp').innerHTML = playing && !player.paused ? I.pause : I.play;
     $$('.ayah').forEach(e => e.classList.toggle('playing', +e.dataset.k === A.idx));
@@ -436,7 +478,7 @@ function stepListen(body) {
     const cur = $(`.ayah[data-k="${A.idx}"]`); if (cur) cur.scrollIntoView({ block: 'center', behavior: 'smooth' });
   };
   A.onChange = sync;
-  player.onpause = player.onplay = () => sess && sess.step === 1 && sync();
+  player.onpause = player.onplay = () => sync();
   $('#pp').onclick = () => {
     if (A.idx >= 0) { if (player.paused) player.play().catch(() => {}); else player.pause(); sync(); }
     else playQueue(list, 0);
@@ -454,7 +496,7 @@ function stepWords(body) {
   body.innerHTML = `<div class="stack">
     <div class="stack" style="gap:6px"><span class="eyebrow">Word by word</span><h2>${total} words in this passage</h2>
       <p class="muted" style="font-size:.92rem">Tap a word to hear it. Many Quranic words repeat often, so each one you learn here returns again and again.</p></div>
-    ${v.map((a, k) => `<div class="wayah"><div class="lab"><span class="eyebrow">Ayah ${a.n}</span><span class="ln"></span><button class="mini" data-pa="${k}">${I.play}Play</button></div>
+    ${v.map((a, k) => `<div class="wayah"><div class="lab"><span class="eyebrow">Ayah ${a.n}</span><span class="ln"></span><button class="mini" data-pa="${k}" data-label="Play">${I.play}Play</button></div>
       <div class="words">${a.words.map((w, j) => `<button class="word" data-w="${k}:${j}"><span class="wa">${esc(w.ar)}</span>${S.set.translit && w.tl ? `<span class="wt">${esc(w.tl)}</span>` : ''}<span class="wm">${esc(w.m)}</span></button>`).join('')}</div></div>`).join('')}
     <div id="quizbox"></div>
   </div>`;
@@ -463,8 +505,7 @@ function stepWords(body) {
     $$('.word.on').forEach(e => e.classList.remove('on')); b.classList.add('on');
     playWord(v[k].words[j].au);
   });
-  $$('[data-pa]').forEach(b => b.onclick = () => playQueue([{ src: v[+b.dataset.pa].audio }]));
-  A.onChange = null;
+  $$('[data-pa]').forEach(b => b.onclick = () => playOne(v[+b.dataset.pa].audio, b));
   renderQuiz();
 }
 
@@ -511,12 +552,11 @@ function stepMeaning(body) {
     <div>${v.map((a, k) => `<article class="mv" data-mv="${k}">
       <div class="mar">${esc(a.ar)} <span class="num">${arNum(a.n)}</span></div>
       <p class="mtr"><span class="k">${a.n}</span>${esc(a.tr)}</p>
-      <div class="tools"><button class="mini" data-pa="${k}">${I.play}Listen</button><button class="mini" data-ex="${k}">${I.book.replace('<svg', '<svg width="13" height="13"')}Explain</button></div>
+      <div class="tools"><button class="mini" data-pa="${k}" data-label="Listen">${I.play}Listen</button><button class="mini" data-ex="${k}">${I.book.replace('<svg', '<svg width="13" height="13"')}Explain</button></div>
       <div class="exbox"></div></article>`).join('')}</div>
     <p class="credit" style="text-align:center;margin-top:10px">Translation: ${esc(trName)} · Explanation: ${esc(tf[1])} · via Quran.com</p>
   </div>`;
-  A.onChange = null;
-  $$('[data-pa]').forEach(b => b.onclick = () => playQueue([{ src: v[+b.dataset.pa].audio }]));
+  $$('[data-pa]').forEach(b => b.onclick = () => playOne(v[+b.dataset.pa].audio, b));
   $$('[data-ex]').forEach(b => b.onclick = () => toggleTafsir(+b.dataset.ex, b));
   // reopen any explanations opened earlier in this session
   Object.keys(sess.tafOpen).forEach(k => toggleTafsir(+k, $(`[data-ex="${k}"]`), true));
@@ -564,7 +604,6 @@ function stepReflect(body) {
     <textarea class="journal" id="jt" placeholder="Write freely. Even one line helps it stay with you.">${esc(draft)}</textarea>
     <p class="tip">Your reflection is saved on this phone, in your Journal.${existing ? ' You wrote about this passage before. Editing updates it.' : ''}</p>
   </div>`;
-  A.onChange = null;
   const ta = $('#jt');
   ta.oninput = () => { S.drafts[i] = ta.value; save(); };
 }
@@ -582,6 +621,7 @@ function complete() {
     else S.refl.push({ i, d: new Date().toISOString(), q: PROMPTS[(i - 1) % PROMPTS.length], t: text });
   }
   delete S.drafts[i];
+  if (S.cur && S.cur.i === i) delete S.cur;
   save(); stopAudio(); $('#toast').classList.remove('show');
   const s = sur(r.s), sd = surahDone(r.s), K = BY_SURAH[r.s].length, nx = nextIn(S.track);
   const surahComplete = sd === K;
@@ -622,11 +662,20 @@ function renderJournal() {
   $('#rs').onclick = () => $('#rf').click();
   $('#rf').onchange = e => restore(e.target.files[0]);
 }
-function backup() {
+async function backup() {
   const data = JSON.stringify({ app: 'tadabbur', v: 1, at: new Date().toISOString(), state: S }, null, 1);
+  const name = `tadabbur-backup-${dayKey()}.json`;
+  try {
+    const file = new File([data], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'Tadabbur backup' });
+      toast('Backup ready. Choose "Save to Files" to keep it.');
+      return;
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
   try {
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `tadabbur-backup-${dayKey()}.json` });
+    const a = Object.assign(document.createElement('a'), { href: url, download: name });
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 4000);
     toast('Backup saved');
   } catch (e) {
@@ -687,6 +736,7 @@ function renderSettings() {
 }
 
 /* ---------- boot ---------- */
+window.addEventListener('error', () => toast('Something went wrong. Please try that again.'));
 applySettings();
 go('today');
 if ('serviceWorker' in navigator && location.protocol === 'https:') {

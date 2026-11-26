@@ -62,8 +62,10 @@ p{margin:0}
 .hero{position:relative;overflow:hidden;border-radius:24px;padding:24px 22px 22px;border:1px solid var(--gold-b);
   background:radial-gradient(120% 90% at 100% 0%,var(--gold-a),transparent 60%),linear-gradient(180deg,var(--surface),var(--bg2))}
 .hero .top{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.pill{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 11px;border-radius:99px;font-size:.72rem;font-weight:600;letter-spacing:.04em;background:var(--gold-a);color:var(--gold);border:1px solid var(--gold-b)}
-.pill.plain{background:transparent;color:var(--muted);border-color:var(--line2)}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:.7rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold)}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.plain{color:var(--muted)}
+.pill.plain::before{display:none}
 .hero .sname{margin-top:18px;display:flex;flex-direction:column;gap:2px}
 .hero .sname .ar{font-size:calc(2.6rem * var(--ar-scale));line-height:1.4;color:var(--text);text-align:left;direction:rtl;align-self:flex-start}
 .hero .meta{color:var(--muted);font-size:.9rem;margin-top:6px}
@@ -145,13 +147,26 @@ body.in-session .tabs{display:none}
 .legend i{width:7px;height:7px;border-radius:50%}
 
 /* ---------- sheet & dialogs ---------- */
-.scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);animation:fadein .25s ease both}
+.scrim{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.5);animation:fadein .25s ease both;cursor:pointer}
+body.locked{overflow:hidden}
+.sheet-x{position:absolute;top:14px;right:16px;background:var(--bg2);z-index:2}
+.metaline{color:var(--muted);font-size:.9rem;text-align:center;line-height:1.5}
+.aboutcard{display:flex;flex-direction:column;gap:10px;text-align:left;width:100%;padding:16px 16px 14px;border-radius:var(--r);background:var(--surface);border:1px solid var(--line)}
+.aboutcard .prose{font-size:1rem}
+.resume{display:flex;flex-direction:column;gap:4px;text-align:left;width:100%;border-color:var(--gold-b)}
+.resume b{font-weight:600}
+.mini.on{color:var(--gold);border-color:var(--gold-b)}
+/* tap feedback: every tappable thing visibly reacts */
+button{transition:transform .12s var(--ease),opacity .12s,background .2s,border-color .2s}
+button:active{opacity:.7}
+.tile:active,.track:active,.pitem:active,.word:active,.stat:active,.aboutcard:active,.card:active,.opt:active{transform:scale(.97)}
+button.stat{text-align:left;color:inherit;font:inherit}
 @keyframes fadein{from{opacity:0}}
-.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:88vh;overflow-y:auto;background:var(--bg2);border-top:1px solid var(--line2);border-radius:26px 26px 0 0;
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;max-height:88vh;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:var(--bg2);border-top:1px solid var(--line2);border-radius:26px 26px 0 0;
   padding:10px 20px calc(env(safe-area-inset-bottom) + 24px);animation:up .35s var(--ease) both;max-width:640px;margin:0 auto;box-shadow:var(--shadow)}
 @keyframes up{from{transform:translateY(40px);opacity:0}}
 .grab{width:40px;height:4px;border-radius:4px;background:var(--line2);margin:0 auto 16px}
-.sheet .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.sheet .head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding-right:52px}
 .sheet .head .ar{font-size:2.2rem;line-height:1.3;color:var(--gold)}
 .facts{display:flex;flex-wrap:wrap;gap:8px}
 .prose{font-family:var(--f-read);font-size:1rem;line-height:1.7;color:var(--soft)}
@@ -202,7 +217,7 @@ body.in-session .tabs{display:none}
 .mushaf{border-radius:22px;padding:26px 20px;background:radial-gradient(100% 60% at 50% 0%,var(--gold-a),transparent 70%),var(--surface);border:1px solid var(--line)}
 .bism{font-family:var(--f-quran);text-align:center;font-size:calc(1.7rem * var(--ar-scale));line-height:2;color:var(--gold);margin-bottom:10px;direction:rtl}
 .ayat{font-family:var(--f-quran);direction:rtl;text-align:justify;text-align-last:center;font-size:calc(1.85rem * var(--ar-scale));line-height:2.35;color:var(--text)}
-.ayah{border-radius:10px;padding:2px 3px;transition:background .3s,color .3s;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.ayah{-webkit-user-select:none;user-select:none;border-radius:10px;padding:2px 3px;transition:background .3s,color .3s;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .ayah.playing{background:var(--gold-a);color:var(--gold2)}
 .num{font-family:var(--f-ar);display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .15em;margin:0 .15em;border-radius:50%;border:1px solid var(--gold-b);color:var(--gold);font-size:.5em;line-height:1;vertical-align:middle}
 .player{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
