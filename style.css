@@ -220,7 +220,7 @@ button.stat{text-align:left;color:inherit;font:inherit}
 .ayah{-webkit-user-select:none;user-select:none;border-radius:10px;padding:2px 3px;transition:background .3s,color .3s;cursor:pointer;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .ayah.playing{background:var(--gold-a);color:var(--gold2)}
 .num{font-family:var(--f-ar);display:inline-grid;place-items:center;min-width:1.5em;height:1.5em;padding:0 .15em;margin:0 .15em;border-radius:50%;border:1px solid var(--gold-b);color:var(--gold);font-size:.5em;line-height:1;vertical-align:middle}
-.player{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line)}
+.player{display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px;background:var(--surface);border:1px solid var(--line);position:sticky;top:calc(var(--stop,120px) + 8px);z-index:5;box-shadow:var(--shadow)}
 .playbtn{width:48px;height:48px;flex:none;border-radius:50%;background:var(--gold);color:var(--gold-ink);display:grid;place-items:center}
 .playbtn svg{width:20px;height:20px;fill:currentColor}
 .player .info{flex:1;min-width:0;display:flex;flex-direction:column}

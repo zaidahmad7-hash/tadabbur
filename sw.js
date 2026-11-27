@@ -1,7 +1,7 @@
 // Tadabbur offline support: the app shell, fonts, and every passage you have opened stay available without a connection.
-const CACHE = 'tadabbur-v4';
+const CACHE = 'tadabbur-v5';
 const DATA = 'tadabbur-data-v1';
-const SHELL = ['./', 'index.html', 'style.css?v=4', 'app.js?v=4', 'data.js?v=4', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png'];
+const SHELL = ['./', 'index.html', 'style.css?v=5', 'app.js?v=5', 'data.js?v=5', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/favicon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

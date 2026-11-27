@@ -408,6 +408,7 @@ function renderSession(keepScroll) {
     return;
   }
   [stepIntro, stepListen, stepWords, stepMeaning, stepReflect][step](body);
+  document.documentElement.style.setProperty('--stop', $('.s-top').offsetHeight + 'px');
   if (!keepScroll) window.scrollTo(0, 0);
 }
 function errBox() { return `<div class="err"><p>Couldn't load this passage. Check your connection and try again.</p><button class="btn ghost" id="retry">Try again</button></div>`; }
